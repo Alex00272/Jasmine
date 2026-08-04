@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ce que porte l'oie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-deep: #0c0a22;
+    --sky-mid: #1a1440;
+    --sky-soft: #251b47;
+    --star: #f5f2e8;
+    --gold: #cba969;
+    --gold-soft: #e3cd9b;
+    --mist: rgba(245,242,232,0.62);
+  }
+
+  *{margin:0; padding:0; box-sizing:border-box;}
+
+  html{scroll-behavior:smooth;}
+
+  body{
+    background: var(--sky-deep);
+    color: var(--star);
+    font-family: 'Cormorant Garamond', serif;
+    overflow-x:hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  canvas#sky{
+    position: absolute;
+    top:0; left:0;
+    width:100%;
+    z-index:0;
+    display:block;
+  }
+
+  .veil{
+    position: fixed;
+    top:0; left:0; width:100%; height:100%;
+    background: radial-gradient(ellipse at 50% 20%, rgba(37,27,71,0.0) 0%, rgba(7,6,20,0.55) 78%);
+    z-index:1;
+    pointer-events:none;
+  }
+
+  main{
+    position:relative;
+    z-index:2;
+  }
+
+  section{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding: 8vh 8vw;
+    position: relative;
+    z-index: 0;
+  }
+
+  .letter-bg{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: -1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 2.2s ease;
+  }
+  .letter-bg.visible{ opacity: 0.5; }
+
+  .letter-bg svg polyline{
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+    transition: stroke-dashoffset 3s ease 4.6s;
+  }
+  .letter-bg.visible svg polyline{
+    stroke-dashoffset: 0;
+  }
+
+  .letter-bg svg [filter] > g{
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  .letter-bg.visible svg [filter] > g{ opacity: 1; }
+  .letter-bg svg [filter] > g:nth-child(1){ transition-delay: 0.3s; }
+  .letter-bg svg [filter] > g:nth-child(2){ transition-delay: 0.9s; }
+  .letter-bg svg [filter] > g:nth-child(3){ transition-delay: 1.5s; }
+  .letter-bg svg [filter] > g:nth-child(4){ transition-delay: 2.1s; }
+  .letter-bg svg [filter] > g:nth-child(5){ transition-delay: 2.7s; }
+  .letter-bg svg [filter] > g:nth-child(6){ transition-delay: 3.3s; }
+  .letter-bg svg [filter] > g:nth-child(7){ transition-delay: 3.9s; }
+  .letter-bg svg{ width: min(320px, 64vw); height: auto; display:block; }
+
+  #scanOverlay{
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 45%, #1a1440 0%, #06060f 78%);
+    cursor: pointer;
+    transition: opacity 1s ease;
+  }
+  #scanOverlay.hide{
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .scan-frame{
+    position: relative;
+    width: min(250px, 60vw);
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border-radius: 6px;
+    background: rgba(10,8,26,0.6);
+  }
+
+  #scanVideo{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  #scanVideo.active{ opacity: 1; }
+
+  .scan-frame .corner{
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border-color: rgba(227,205,155,0.85);
+  }
+  .corner.tl{ top:0; left:0; border-top:2px solid; border-left:2px solid; }
+  .corner.tr{ top:0; right:0; border-top:2px solid; border-right:2px solid; }
+  .corner.bl{ bottom:0; left:0; border-bottom:2px solid; border-left:2px solid; }
+  .corner.br{ bottom:0; right:0; border-bottom:2px solid; border-right:2px solid; }
+
+  .scan-line{
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    height: 2px;
+    top: 4%;
+    background: linear-gradient(90deg, transparent, rgba(227,205,155,0.95), transparent);
+    animation: scanmove 2.6s ease-in-out infinite;
+    box-shadow: 0 0 8px rgba(227,205,155,0.6);
+  }
+  @keyframes scanmove{
+    0%{ top:4%; opacity:0; }
+    12%{ opacity:1; }
+    50%{ top:90%; opacity:1; }
+    62%{ opacity:0; }
+    100%{ top:4%; opacity:0; }
+  }
+
+  .scan-text{
+    margin-top: 2.2rem;
+    font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Courier New', monospace;
+    font-size: 0.92rem;
+    letter-spacing: 0.03em;
+    color: var(--mist);
+    min-height: 3.6em;
+    max-width: 32ch;
+    text-align: center;
+    line-height: 1.5;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+    text-transform: lowercase;
+  }
+
+  .scan-skip{
+    position: absolute;
+    bottom: 6vh;
+    font-family: 'Marcellus', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--mist);
+    opacity: 0.45;
+  }
+
+
+  .eyebrow{
+    font-family:'Marcellus', serif;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    color: var(--gold-soft);
+    opacity:0.85;
+    margin-bottom: 1.6rem;
+  }
+
+  h1{
+    font-weight:300;
+    font-size: clamp(2.4rem, 6vw, 4.6rem);
+    line-height:1.15;
+    letter-spacing: 0.01em;
+    max-width: 16ch;
+  }
+
+  h1 em{
+    font-style: italic;
+    color: var(--gold-soft);
+  }
+
+  .sub{
+    margin-top: 1.8rem;
+    font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+    color: var(--mist);
+    font-weight:300;
+    max-width: 34ch;
+    line-height:1.6;
+  }
+
+  .scroll-cue{
+    position:absolute;
+    bottom: 6vh;
+    font-family:'Marcellus', serif;
+    font-size:0.65rem;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color: var(--mist);
+    opacity:0.6;
+    animation: drift 2.6s ease-in-out infinite;
+  }
+  @keyframes drift{
+    0%,100%{ transform: translateY(0); opacity:0.6;}
+    50%{ transform: translateY(8px); opacity:0.95;}
+  }
+
+  .verse{
+    max-width: 42ch;
+    font-size: clamp(1.3rem, 2.6vw, 1.9rem);
+    font-weight: 300;
+    line-height: 1.7;
+    transform: translateY(16px);
+    transition: transform 1s ease;
+  }
+  .verse.visible{
+    transform: translateY(0);
+  }
+  .verse .accent{
+    color: var(--gold-soft);
+    font-style: italic;
+  }
+  .tw-char{
+    opacity: 0;
+    transition: opacity 0.05s linear;
+  }
+  .verse.visible .tw-char{
+    opacity: 1;
+  }
+
+  .num{
+    font-family:'Marcellus', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.35em;
+    color: var(--gold);
+    opacity: 0.55;
+    margin-bottom: 2rem;
+  }
+
+  .goose-mark{
+    width: 120px;
+    height: auto;
+    margin-bottom: 2.4rem;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 1.6s ease, transform 1.6s ease;
+  }
+  .goose-mark.visible{ opacity:0.9; transform: translateY(0); }
+
+  .final{
+    position:relative;
+  }
+  .final .verse{
+    max-width: 30ch;
+    font-size: clamp(1.5rem, 3.4vw, 2.3rem);
+  }
+
+  .signature{
+    margin-top: 3.4rem;
+    font-family: 'Marcellus', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--mist);
+    opacity: 0;
+    transition: opacity 2s ease 0.6s;
+  }
+  .signature.visible{ opacity: 0.75; }
+
+  .keepsake{
+    margin-top: 3.4rem;
+    font-family: 'Marcellus', serif;
+    font-size: clamp(0.55rem, 2.6vw, 0.7rem);
+    letter-spacing: clamp(0.12em, 1.5vw, 0.28em);
+    text-transform: uppercase;
+    color: var(--gold-soft);
+    background: transparent;
+    border: 1px solid rgba(227,205,155,0.4);
+    border-radius: 999px;
+    padding: 0.85rem 1.4rem;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 1.2s ease, transform 1.2s ease, border-color 0.4s ease, color 0.4s ease;
+  }
+  .keepsake.visible{ opacity: 0.85; transform: translateY(0); }
+  .keepsake:hover{ border-color: rgba(227,205,155,0.75); }
+  .keepsake.done{
+    color: var(--mist);
+    border-color: rgba(227,205,155,0.2);
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .divider{
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(to bottom, transparent, var(--gold-soft), transparent);
+    margin: 3rem auto;
+    opacity: 0.5;
+  }
+
+  .constellation-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    opacity:0;
+    transform: translateY(20px);
+    transition: opacity 1.8s ease, transform 1.8s ease;
+  }
+  .constellation-wrap.visible{ opacity:1; transform: translateY(0); }
+
+  .constellation-wrap svg{ width: min(280px, 70vw); height:auto; }
+
+  .constellation-wrap .glyph{
+    font-family:'Marcellus', serif;
+    font-size: 1.6rem;
+    color: var(--gold-soft);
+    margin-top: 1.2rem;
+    letter-spacing: 0.05em;
+  }
+
+  .constellation-wrap .label{
+    font-family:'Marcellus', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--mist);
+    margin-top: 0.6rem;
+    opacity: 0.7;
+  }
+
+  .constellation-wrap .caption{
+    margin-top: 1.6rem;
+    font-size: clamp(1.1rem, 2vw, 1.4rem);
+    font-weight: 300;
+    color: var(--mist);
+    max-width: 30ch;
+    line-height: 1.6;
+  }
+
+  footer{
+    position:relative;
+    z-index:2;
+    text-align:center;
+    padding: 6vh 8vw 10vh;
+    font-family:'Marcellus', serif;
+    font-size:0.65rem;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color: var(--mist);
+    opacity:0.4;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .verse, .goose-mark, .signature{ transition: none; }
+    .scroll-cue{ animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="scanOverlay">
+  <div class="scan-frame">
+    <video id="scanVideo" autoplay muted playsinline></video>
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+    <div class="scan-line" id="scanLine"></div>
+  </div>
+  <div class="scan-text" id="scanText">scan du visage</div>
+  <div class="scan-skip">touche pour continuer</div>
+</div>
+
+
+<canvas id="sky"></canvas>
+<div class="veil"></div>
+
+<main>
+
+  <section class="hero">
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-J" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <polyline points="21,0 21,17.5 21,35 21,52.5 21,70 0,70 0,52.5" stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none"/>
+        <g fill="#f5f2e8" filter="url(#lg-J)">
+          <g transform="translate(21,0)"><path d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z"/></g>
+          <g transform="translate(21,17.5)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+          <g transform="translate(21,35)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(21,52.5)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+          <g transform="translate(21,70)"><path d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z"/></g>
+          <g transform="translate(0,70)"><path d="M0,-2.8 L0.75,-0.75 L2.8,0 L0.75,0.75 L0,2.8 L-0.75,0.75 L-2.8,0 L-0.75,-0.75 Z"/></g>
+          <g transform="translate(0,52.5)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="eyebrow">pour Jasmine</div>
+    <h1>Tu as demandé ce que ça <em>veut dire</em></h1>
+    <p class="sub">Je n'ai pas répondu ce soir-là — pas parce que j'ai oublié mais parce que certaines choses perdent leur sens quand on les dit trop vite — alors je t'ai construit un endroit calme à la place</p>
+    <div class="scroll-cue">fais défiler doucement ↓</div>
+  </section>
+
+  <section class="constellation-section">
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-A" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none">
+          <polyline points="21,0 0,70"/>
+          <polyline points="21,0 42,70"/>
+          <polyline points="0,35 42,35"/>
+        </g>
+        <g fill="#f5f2e8" filter="url(#lg-A)">
+          <g transform="translate(21,0)"><path d="M0,-2.8 L0.75,-0.75 L2.8,0 L0.75,0.75 L0,2.8 L-0.75,0.75 L-2.8,0 L-0.75,-0.75 Z"/></g>
+          <g transform="translate(0,70)"><path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z"/></g>
+          <g transform="translate(0,35)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+          <g transform="translate(42,35)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="constellation-wrap">
+          <svg viewBox="0 0 260 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <filter id="starGlow" x="-200%" y="-200%" width="500%" height="500%">
+                <feGaussianBlur stdDeviation="1.6" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+            <polyline points="22,74 88,63 137,57 200,20 240,41.5 210,120 165,117 102,108 64,95 22,74"
+              stroke="rgba(227,205,155,0.5)" stroke-width="1" fill="none"/>
+            <g fill="#f5f2e8" filter="url(#starGlow)">
+              <g transform="translate(22,74)"><path d="M0,-4 L1,-1 L4,0 L1,1 L0,4 L-1,1 L-4,0 L-1,-1 Z"/></g>
+              <g transform="translate(88,63)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+              <g transform="translate(137,57)"><path d="M0,-3.4 L0.9,-0.9 L3.4,0 L0.9,0.9 L0,3.4 L-0.9,0.9 L-3.4,0 L-0.9,-0.9 Z"/></g>
+              <g transform="translate(200,20)"><path d="M0,-4.4 L1.1,-1.1 L4.4,0 L1.1,1.1 L0,4.4 L-1.1,1.1 L-4.4,0 L-1.1,-1.1 Z"/></g>
+              <g transform="translate(240,41.5)"><path d="M0,-3 L0.8,-0.8 L3,0 L0.8,0.8 L0,3 L-0.8,0.8 L-3,0 L-0.8,-0.8 Z"/></g>
+              <g transform="translate(210,120)"><path d="M0,-4.6 L1.2,-1.2 L4.6,0 L1.2,1.2 L0,4.6 L-1.2,1.2 L-4.6,0 L-1.2,-1.2 Z"/></g>
+              <g transform="translate(165,117)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+              <g transform="translate(102,108)"><path d="M0,-3 L0.8,-0.8 L3,0 L0.8,0.8 L0,3 L-0.8,0.8 L-3,0 L-0.8,-0.8 Z"/></g>
+              <g transform="translate(64,95)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+            </g>
+          </svg>
+          <div class="glyph">♑</div>
+          <div class="label">Capricorne — 23 décembre</div>
+          <p class="caption">Le capricorne — têtu — patient — et il grimpe même quand personne ne regarde — cette partie m'a semblé familière</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-S" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <polyline points="42,0 0,0 0,35 42,35 42,70 0,70" stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none"/>
+        <g fill="#f5f2e8" filter="url(#lg-S)">
+          <g transform="translate(42,0)"><path d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z"/></g>
+          <g transform="translate(0,0)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(0,35)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+          <g transform="translate(42,35)"><path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(0,70)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="num">I</div>
+    <p class="verse">Les oies sont grises — bruyantes — et ne sont l'oiseau préféré de personne — jusqu'à ce qu'on voie les deux mêmes voler dans le même ciel année après année — à travers les tempêtes et les rivages et mille oiseaux plus beaux qu'elles — personne ne part pour en choisir une seule parmi toutes les autres — <span class="accent">ça arrive simplement quelque part au-dessus de mille kilomètres de vol ordinaire — et le temps qu'on s'en rende compte c'est déjà fait</span></p>
+  </section>
+
+  <section>
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-M" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <polyline points="0,70 0,0 21,35 42,0 42,70" stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none"/>
+        <g fill="#f5f2e8" filter="url(#lg-M)">
+          <g transform="translate(0,70)"><path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z"/></g>
+          <g transform="translate(0,0)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(21,35)"><path d="M0,-1.8 L0.5,-0.5 L1.8,0 L0.5,0.5 L0,1.8 L-0.5,0.5 L-1.8,0 L-0.5,-0.5 Z"/></g>
+          <g transform="translate(42,0)"><path d="M0,-2.4 L0.65,-0.65 L2.4,0 L0.65,0.65 L0,2.4 L-0.65,0.65 L-2.4,0 L-0.65,-0.65 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="num">II</div>
+    <p class="verse">Elles fendent le ciel en un V incliné — chaque battement d'aile soulève un petit courant d'air pour l'oiseau juste derrière — une main invisible dans leur dos kilomètre après kilomètre — elles ne l'annoncent pas — <span class="accent">elles volent juste un peu plus près qu'elles ne le voulaient encore et encore — jusqu'à ce que cette proximité devienne la seule distance qui ait un sens</span></p>
+  </section>
+
+  <section>
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-I" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none">
+          <polyline points="0,0 42,0"/>
+          <polyline points="21,0 21,70"/>
+          <polyline points="0,70 42,70"/>
+        </g>
+        <g fill="#f5f2e8" filter="url(#lg-I)">
+          <g transform="translate(0,0)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(42,0)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(21,0)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(21,70)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(0,70)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="num">III</div>
+    <p class="verse">Et quand l'une tombe du ciel — l'aile transpercée ou simplement épuisée — deux autres se détachent avec elle — tournoyant à travers l'air froid — et elles ne redécollent pas avant qu'elle puisse voler à nouveau — ou jamais — je pensais que la loyauté était une décision — en les regardant je pense que c'est plus proche de la chute — <span class="accent">on ne choisit pas le moment — on se rend juste compte qu'on y est déjà</span></p>
+  </section>
+
+  <section>
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-N" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <polyline points="0,70 0,0 42,70 42,0" stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none"/>
+        <g fill="#f5f2e8" filter="url(#lg-N)">
+          <g transform="translate(0,70)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(0,0)"><path d="M0,-2.8 L0.75,-0.75 L2.8,0 L0.75,0.75 L0,2.8 L-0.75,0.75 L-2.8,0 L-0.75,-0.75 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(42,0)"><path d="M0,-2.8 L0.75,-0.75 L2.8,0 L0.75,0.75 L0,2.8 L-0.75,0.75 L-2.8,0 L-0.75,-0.75 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="num">IV</div>
+    <p class="verse">La plupart des gens ne connaissent que la version carte postale — le joli V contre un ciel orange — personne ne parle de la boue — du froid — de l'attente — mais c'est ça la vraie histoire — pas le vol — le fait de rester — même les oies qui pourraient facilement voler seules ne le font pas — <span class="accent">je ne sais pas pourquoi quelqu'un le ferait une fois qu'il a trouvé le battement d'aile qui rend tout le ciel plus facile</span></p>
+  </section>
+
+  <section>
+    <div class="num">V</div>
+    <p class="verse">J'ai lu que le mâle monte la garde pendant qu'elle mange en premier — personne ne le lui a appris non plus — <span class="accent">je pense qu'il y a des choses qu'on commence juste à faire pour quelqu'un dès l'instant où on décide qu'il compte plus que la faim</span></p>
+  </section>
+
+  <section class="final">
+    <div class="letter-bg" aria-hidden="true">
+      <svg viewBox="-8 -8 58 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="lg-E" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur stdDeviation="0.55" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g stroke="rgba(227,205,155,0.55)" stroke-width="1.1" fill="none">
+          <polyline points="42,0 0,0 0,70 42,70"/>
+          <polyline points="0,35 25,35"/>
+        </g>
+        <g fill="#f5f2e8" filter="url(#lg-E)">
+          <g transform="translate(42,0)"><path d="M0,-2.2 L0.6,-0.6 L2.2,0 L0.6,0.6 L0,2.2 L-0.6,0.6 L-2.2,0 L-0.6,-0.6 Z"/></g>
+          <g transform="translate(0,0)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(0,70)"><path d="M0,-2 L0.55,-0.55 L2,0 L0.55,0.55 L0,2 L-0.55,0.55 L-2,0 L-0.55,-0.55 Z"/></g>
+          <g transform="translate(42,70)"><path d="M0,-2.6 L0.7,-0.7 L2.6,0 L0.7,0.7 L0,2.6 L-0.7,0.7 L-2.6,0 L-0.7,-0.7 Z"/></g>
+          <g transform="translate(0,35)"><path d="M0,-1.6 L0.45,-0.45 L1.6,0 L0.45,0.45 L0,1.6 L-0.45,0.45 L-1.6,0 L-0.45,-0.45 Z"/></g>
+          <g transform="translate(25,35)"><path d="M0,-1.6 L0.45,-0.45 L1.6,0 L0.45,0.45 L0,1.6 L-0.45,0.45 L-1.6,0 L-0.45,-0.45 Z"/></g>
+        </g>
+      </svg>
+    </div>
+    <svg class="goose-mark" viewBox="0 0 200 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 70 Q 50 20, 100 45 Q 150 20, 180 70" stroke="#e3cd9b" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="20" cy="70" r="2.2" fill="#e3cd9b"/>
+      <circle cx="180" cy="70" r="2.2" fill="#e3cd9b"/>
+      <circle cx="100" cy="45" r="2.6" fill="#e3cd9b"/>
+    </svg>
+    <p class="verse">Alors non — ce n'est pas juste un collier — c'est un oiseau qui monte la garde avant de manger — qui revient pour celle qui est tombée — qui a choisi une fois et n'a plus jamais regardé au-delà d'elle — <span class="accent">comme moi je n'ai jamais vraiment regardé au-delà de toi non plus</span> — je ne sais pas encore vraiment ce que ça veut dire — je ne voulais juste plus l'expliquer à tout le monde sauf à toi</p>
+    <div class="divider"></div>
+    <p class="verse">Je ne t'ai pas dit cette partie sur Instagram — <span class="accent">je te le dis maintenant lentement comme il se doit</span></p>
+
+    <button class="keepsake" id="keepsakeBtn" type="button">✦ pose ton joli doigt ✦</button>
+  </section>
+
+</main>
+
+<footer>une petite chose pensée avec soin</footer>
+
+<script>
+  // Starfield
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  let w, h, stars = [];
+
+  function resize(){
+    const docHeight = document.body.scrollHeight;
+    canvas.width = window.innerWidth;
+    canvas.height = docHeight;
+    canvas.style.height = docHeight + 'px';
+    w = canvas.width; h = canvas.height;
+    generateStars();
+  }
+
+  let nebulae = [];
+  let shootingStars = [];
+  let embers = [];
+  let touchTrail = [];
+  let pulseStrength = 0;
+  let heartFormed = null;
+  const STAR_MOVE_DURATION = 75;
+  const LINE_DRAW_DURATION = 65;
+
+  function heartCurvePoints(count, scale){
+    const pts = [];
+    for(let i=0; i<count; i++){
+      const tt = (i / count) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(tt), 3);
+      const hy = -(13*Math.cos(tt) - 5*Math.cos(2*tt) - 2*Math.cos(3*tt) - Math.cos(4*tt));
+      pts.push({ x: hx * scale, y: hy * scale });
+    }
+    return pts;
+  }
+
+  function formHeartAt(cx, cy){
+    const shape = heartCurvePoints(46, 5.4);
+    const targets = shape.map(p => ({ x: cx + p.x, y: cy + p.y }));
+    const sorted = stars.slice().sort((a, b) => {
+      const da = (a.x - cx) ** 2 + (a.y - cy) ** 2;
+      const db = (b.x - cx) ** 2 + (b.y - cy) ** 2;
+      return da - db;
+    });
+    const chosen = sorted.slice(0, targets.length);
+    chosen.forEach((s, i) => {
+      s.heartOrigX = s.x;
+      s.heartOrigY = s.y;
+      s.heartTargetX = targets[i].x;
+      s.heartTargetY = targets[i].y;
+      s.heartStart = t;
+      s.forming = true;
+      s.baseAlpha = Math.max(s.baseAlpha, 0.8);
+      s.r = Math.max(s.r, 1.15);
+    });
+    heartFormed = { targets, startFrame: t };
+  }
+  let lastTrailX = null, lastTrailY = null;
+
+  function generateStars(){
+    stars = [];
+    // three depth layers: distant/dim, mid, near/bright
+    const layers = [
+      { density: 9000, rMin: 0.2, rMax: 0.6, aMin: 0.15, aMax: 0.4, speedMul: 0.6 },
+      { density: 13000, rMin: 0.4, rMax: 1.0, aMin: 0.3, aMax: 0.65, speedMul: 1.0 },
+      { density: 22000, rMin: 0.7, rMax: 1.6, aMin: 0.5, aMax: 0.9, speedMul: 1.4 }
+    ];
+    layers.forEach(layer => {
+      const count = Math.floor((w * h) / layer.density);
+      for(let i=0; i<count; i++){
+        stars.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * (layer.rMax - layer.rMin) + layer.rMin,
+          baseAlpha: Math.random() * (layer.aMax - layer.aMin) + layer.aMin,
+          phase: Math.random() * Math.PI * 2,
+          speed: (Math.random() * 0.015 + 0.005) * layer.speedMul,
+          gold: Math.random() < 0.07
+        });
+      }
+    });
+
+    // soft nebula haze patches
+    nebulae = [];
+    const nebulaCount = Math.max(4, Math.floor(h / 700));
+    for(let i=0; i<nebulaCount; i++){
+      nebulae.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        radius: Math.random() * 280 + 240,
+        hue: Math.random() < 0.5 ? '138,90,190' : '90,70,175',
+        alpha: Math.random() * 0.07 + 0.05,
+        driftPhase: Math.random() * Math.PI * 2
+      });
+    }
+    buildBgGradient();
+
+    // drifting embers — a few warm slow-floating specks among the stars
+    embers = [];
+    const emberCount = Math.max(10, Math.floor(h / 260));
+    for(let i=0; i<emberCount; i++){
+      embers.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.6 + 1.1,
+        alpha: Math.random() * 0.35 + 0.25,
+        riseSpeed: Math.random() * 0.18 + 0.06,
+        swayAmp: Math.random() * 18 + 6,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: Math.random() * 0.006 + 0.003,
+        flicker: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function spawnShootingStar(){
+    const startX = Math.random() * w * 0.7 + w * 0.15;
+    const startY = Math.random() * h * 0.5;
+    const angle = Math.PI / 5 + Math.random() * 0.3;
+    shootingStars.push({
+      x: startX, y: startY,
+      vx: Math.cos(angle) * 9,
+      vy: Math.sin(angle) * 9,
+      life: 0,
+      maxLife: 65 + Math.random() * 30
+    });
+  }
+
+  let t = 0;
+  let bgGradient = null;
+
+  function buildBgGradient(){
+    bgGradient = ctx.createRadialGradient(w*0.5, h*0.35, 0, w*0.5, h*0.45, Math.max(w,h)*0.85);
+    bgGradient.addColorStop(0, '#251b47');
+    bgGradient.addColorStop(0.35, '#1a1440');
+    bgGradient.addColorStop(0.65, '#120f36');
+    bgGradient.addColorStop(1, '#07061a');
+  }
+
+  function drawStarPoint(s, alpha){
+    const c = s.gold ? '227,205,155' : '245,242,232';
+    // soft glow halo
+    const glowR = s.r * 5;
+    const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, glowR);
+    glow.addColorStop(0, `rgba(${c},${alpha * 0.55})`);
+    glow.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // sparkle spikes for the brighter stars
+    if(s.r > 0.9){
+      ctx.strokeStyle = `rgba(${c},${alpha * 0.8})`;
+      ctx.lineWidth = 0.6;
+      const spike = s.r * 3.2;
+      ctx.beginPath();
+      ctx.moveTo(s.x - spike, s.y);
+      ctx.lineTo(s.x + spike, s.y);
+      ctx.moveTo(s.x, s.y - spike);
+      ctx.lineTo(s.x, s.y + spike);
+      ctx.stroke();
+    }
+
+    // bright core
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(${c},${Math.min(1, alpha * 1.3)})`;
+    ctx.arc(s.x, s.y, Math.max(0.4, s.r * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    if(!bgGradient) buildBgGradient();
+    ctx.fillStyle = bgGradient;
+    ctx.fillRect(0,0,w,h);
+
+    // nebula haze, drifting gently
+    for(const n of nebulae){
+      const dx = Math.sin(t * 0.0015 + n.driftPhase) * 30;
+      const dy = Math.cos(t * 0.0012 + n.driftPhase) * 20;
+      const grad = ctx.createRadialGradient(n.x + dx, n.y + dy, 0, n.x + dx, n.y + dy, n.radius);
+      grad.addColorStop(0, `rgba(${n.hue},${n.alpha})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0,0,w,h);
+    }
+
+    // stars
+    ctx.globalCompositeOperation = 'lighter';
+    for(const s of stars){
+      if(s.forming){
+        const progress = Math.min(1, (t - s.heartStart) / STAR_MOVE_DURATION);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        s.x = s.heartOrigX + (s.heartTargetX - s.heartOrigX) * eased;
+        s.y = s.heartOrigY + (s.heartTargetY - s.heartOrigY) * eased;
+      }
+      const alpha = (s.baseAlpha + Math.sin(t * s.speed + s.phase) * 0.25) * (1 + pulseStrength * 1.4);
+      drawStarPoint(s, Math.max(0, alpha));
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // the heart outline waits for every star to land, then traces itself in
+    if(heartFormed){
+      const hf = heartFormed;
+      const lineStart = hf.startFrame + STAR_MOVE_DURATION;
+      const progress = Math.min(1, Math.max(0, (t - lineStart) / LINE_DRAW_DURATION));
+      const drawCount = Math.ceil(hf.targets.length * progress);
+      ctx.strokeStyle = `rgba(227,205,155,${0.55 * progress})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for(let i=0; i<drawCount; i++){
+        const p = hf.targets[i];
+        if(i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      if(progress >= 1) ctx.lineTo(hf.targets[0].x, hf.targets[0].y);
+      ctx.stroke();
+    }
+
+    // drifting embers — warm, slow, rising specks
+    ctx.globalCompositeOperation = 'lighter';
+    for(const e of embers){
+      e.y -= e.riseSpeed;
+      if(e.y < -20){ e.y = h + 20; e.x = Math.random() * w; }
+      const sway = Math.sin(t * e.swaySpeed + e.swayPhase) * e.swayAmp;
+      const ex = e.x + sway;
+      const flicker = e.alpha * (0.7 + 0.3 * Math.sin(t * 0.03 + e.flicker));
+      const glowR = e.r * 6;
+      const grad = ctx.createRadialGradient(ex, e.y, 0, ex, e.y, glowR);
+      grad.addColorStop(0, `rgba(232,168,96,${flicker})`);
+      grad.addColorStop(1, 'rgba(232,168,96,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ex, e.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(245,205,150,${Math.min(1, flicker * 1.4)})`;
+      ctx.arc(ex, e.y, e.r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // shooting stars
+    if(Math.random() < 0.013) spawnShootingStar();
+    shootingStars = shootingStars.filter(sh => sh.life < sh.maxLife);
+    for(const sh of shootingStars){
+      const progress = sh.life / sh.maxLife;
+      const alpha = Math.sin(progress * Math.PI);
+      const tailX = sh.x - sh.vx * 9;
+      const tailY = sh.y - sh.vy * 9;
+      const grad = ctx.createLinearGradient(sh.x, sh.y, tailX, tailY);
+      grad.addColorStop(0, `rgba(245,242,232,${alpha})`);
+      grad.addColorStop(1, 'rgba(245,242,232,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(tailX, tailY);
+      ctx.stroke();
+      sh.x += sh.vx;
+      sh.y += sh.vy;
+      sh.life++;
+    }
+
+    // touch trail — soft gold sparkles fading behind a finger or cursor
+    ctx.globalCompositeOperation = 'lighter';
+    touchTrail = touchTrail.filter(p => p.life < p.maxLife);
+    for(const p of touchTrail){
+      const progress = p.life / p.maxLife;
+      const alpha = (1 - progress) * 0.75;
+      const glowR = p.r * 5 * (1 + progress * 0.6);
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+      grad.addColorStop(0, `rgba(227,205,155,${alpha})`);
+      grad.addColorStop(1, 'rgba(227,205,155,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      p.life++;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    if(pulseStrength > 0.001) pulseStrength *= 0.94; else pulseStrength = 0;
+
+    t += 1;
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', () => { resize(); draw(); });
+
+  // Touch trail — a soft gold sparkle trail follows her finger (or cursor) briefly
+  function addTrailPoint(clientX, clientY){
+    const docY = clientY + (window.scrollY || window.pageYOffset);
+    if(lastTrailX !== null){
+      const dx = clientX - lastTrailX, dy = docY - lastTrailY;
+      if(Math.sqrt(dx*dx + dy*dy) < 10) return;
+    }
+    lastTrailX = clientX; lastTrailY = docY;
+    touchTrail.push({
+      x: clientX,
+      y: docY,
+      r: Math.random() * 1.4 + 1.2,
+      life: 0,
+      maxLife: 28 + Math.random() * 10
+    });
+    if(touchTrail.length > 60) touchTrail.shift();
+  }
+  window.addEventListener('pointermove', (e) => addTrailPoint(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if(e.touches && e.touches[0]) addTrailPoint(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  setTimeout(resize, 300);
+
+  // Split each verse into per-character spans (preserving nested .accent styling)
+  // so the reveal can type itself out rather than fade as a block
+  function typewriterize(el){
+    let i = 0;
+    const charDelay = 0.028; // seconds between characters
+    function walk(node){
+      Array.from(node.childNodes).forEach(child => {
+        if(child.nodeType === Node.TEXT_NODE){
+          const frag = document.createDocumentFragment();
+          for(const ch of child.textContent){
+            const span = document.createElement('span');
+            span.className = 'tw-char';
+            span.textContent = ch;
+            span.style.transitionDelay = (i * charDelay).toFixed(3) + 's';
+            i++;
+            frag.appendChild(span);
+          }
+          child.parentNode.replaceChild(frag, child);
+        } else if(child.nodeType === Node.ELEMENT_NODE){
+          walk(child);
+        }
+      });
+    }
+    walk(el);
+  }
+  document.querySelectorAll('.verse').forEach(typewriterize);
+
+  // Scroll reveal
+  const revealEls = document.querySelectorAll('.verse, .goose-mark, .signature, .constellation-wrap, .letter-bg, .keepsake');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.4 });
+  revealEls.forEach(el => io.observe(el));
+
+  // Keepsake — one quiet final gesture: all the stars pulse once, together
+  const keepsakeBtn = document.getElementById('keepsakeBtn');
+  if(keepsakeBtn){
+    keepsakeBtn.addEventListener('click', (e) => {
+      if(keepsakeBtn.classList.contains('done')) return;
+      const cx = e.clientX;
+      const cy = e.clientY + (window.scrollY || window.pageYOffset);
+      formHeartAt(cx, cy);
+      keepsakeBtn.textContent = '✦ juste là ✦';
+      keepsakeBtn.classList.add('done');
+    });
+  }
+
+  // Fake face-scan intro (with a real live camera feed inside the frame)
+  (function(){
+    const overlay = document.getElementById('scanOverlay');
+    const textEl = document.getElementById('scanText');
+    const videoEl = document.getElementById('scanVideo');
+    const timers = [];
+    let mediaStream = null;
+
+    document.body.style.overflow = 'hidden';
+
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+        .then(stream => {
+          mediaStream = stream;
+          videoEl.srcObject = stream;
+          videoEl.play().catch(() => {});
+          videoEl.classList.add('active');
+        })
+        .catch(() => {
+          // camera denied, unavailable, or insecure context — scan still plays without it
+        });
+    }
+
+    const lines = [
+      { t: 0,     msg: 'scan du visage' },
+      { t: 2200,  msg: 'vérification que c\'est bien jasmine' },
+      { t: 4800,  msg: 'maintenant les yeux' },
+      { t: 6600,  msg: 'oh mon dieu oui ils correspondent — maintenant je comprends pourquoi il a dit qu\'elle a de merveilleux yeux' },
+      { t: 11600, msg: 'garde ton sourire !' },
+      { t: 13400, msg: 'oui comme ça' },
+      { t: 16000, msg: 'terminé — oui tu es jasmine — bienvenue dans l\'espace — belle étoile 🌟' }
+    ];
+
+    function setText(msg){
+      textEl.style.opacity = 0;
+      setTimeout(() => {
+        textEl.textContent = msg;
+        textEl.style.opacity = 1;
+      }, 180);
+    }
+
+    lines.forEach(line => {
+      timers.push(setTimeout(() => setText(line.msg), line.t));
+    });
+
+    function finish(){
+      timers.forEach(id => clearTimeout(id));
+      overlay.classList.add('hide');
+      document.body.style.overflow = '';
+      if(mediaStream){
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+      setTimeout(() => { overlay.style.display = 'none'; }, 1050);
+    }
+
+    timers.push(setTimeout(finish, 20200));
+    overlay.addEventListener('click', finish);
+  })();
+</script>
+
+</body>
+</html>
